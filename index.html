@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-TW">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>汽車駕駛模擬器</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB 0%, #98FB98 100%);
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .simulator-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .road-view {
+            flex: 1;
+            background: linear-gradient(to bottom, #87CEEB 30%, #228B22 30%, #228B22 70%, #696969 70%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .road {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 100%;
+            background: #2F4F4F;
+            background-image: 
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 20px,
+                    #FFD700 20px,
+                    #FFD700 30px
+                );
+        }
+
+        .car-on-road {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 100px;
+            z-index: 10;
+        }
+
+        .car-body {
+            width: 100%;
+            height: 80px;
+            background: #FF4444;
+            border-radius: 15px 15px 5px 5px;
+            position: relative;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .car-windshield {
+            width: 80%;
+            height: 30px;
+            background: #87CEEB;
+            border-radius: 10px 10px 0 0;
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .car-wheels {
+            display: flex;
+            justify-content: space-between;
+            position: absolute;
+            bottom: -10px;
+            width: 100%;
+            padding: 0 5px;
+        }
+
+        .wheel {
+            width: 15px;
+            height: 15px;
+            background: #333;
+            border-radius: 50%;
+            border: 2px solid #666;
+        }
+
+        .dashboard {
+            height: 200px;
+            background: linear-gradient(to bottom, #2C3E50, #34495E);
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            padding: 20px;
+            box-shadow: 0 -4px 10px rgba(0,0,0,0.3);
+        }
+
+        .gauge {
+            width: 120px;
+            height: 120px;
+            border: 8px solid #7F8C8D;
+            border-radius: 50%;
+            position: relative;
+            background: radial-gradient(circle, #34495E, #2C3E50);
+        }
+
+        .gauge-label {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ECF0F1;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .gauge-needle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 3px;
+            height: 45px;
+            background: #E74C3C;
+            transform-origin: bottom center;
+            transform: translate(-50%, -100%) rotate(0deg);
+            border-radius: 2px;
+            transition: transform 0.3s ease;
+        }
+
+        .gauge-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 12px;
+            height: 12px;
+            background: #E74C3C;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .steering-wheel {
+            width: 100px;
+            height: 100px;
+            border: 12px solid #8B4513;
+            border-radius: 50%;
+            position: relative;
+            cursor: pointer;
+            background: #A0522D;
+            transition: transform 0.2s ease;
+        }
+
+        .steering-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 30px;
+            height: 30px;
+            background: #654321;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #FFD700;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .pedals {
+            display: flex;
+            gap: 20px;
+        }
+
+        .pedal {
+            width: 50px;
+            height: 30px;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: white;
+        }
+
+        .gas-pedal {
+            background: #27AE60;
+        }
+
+        .gas-pedal:active {
+            background: #229954;
+            transform: translateY(2px);
+        }
+
+        .brake-pedal {
+            background: #E74C3C;
+        }
+
+        .brake-pedal:active {
+            background: #C0392B;
+            transform: translateY(2px);
+        }
+
+        .speed-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ECF0F1;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .car-info {
+            text-align: center;
+            color: #ECF0F1;
+            margin-top: 10px;
+        }
+
+        .road-lines {
+            animation: moveLines 1s linear infinite;
+        }
+
+        @keyframes moveLines {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 30px; }
+        }
+
+        .road-lines-fast {
+            animation: moveLines 0.3s linear infinite;
+        }
+
+        .road-lines-slow {
+            animation: moveLines 2s linear infinite;
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <main class="simulator-container">
+   <section class="road-view">
+    <div class="road road-lines" id="road"></div>
+    <div class="car-on-road">
+     <div class="car-body">
+      <div class="car-windshield"></div>
+     </div>
+     <div class="car-wheels">
+      <div class="wheel"></div>
+      <div class="wheel"></div>
+     </div>
+    </div>
+   </section>
+   <section class="dashboard">
+    <div class="gauge">
+     <div class="gauge-needle" id="speedNeedle"></div>
+     <div class="gauge-center"></div>
+     <div class="speed-display" id="speedDisplay">
+      0
+     </div>
+     <div class="gauge-label" id="speedUnit">
+      km/h
+     </div>
+    </div>
+    <div class="controls">
+     <div class="steering-wheel" id="steeringWheel">
+      <div class="steering-center" id="carName">
+       🚗
+      </div>
+     </div>
+     <div class="pedals"><button class="pedal gas-pedal" id="gasPedal">油門</button> <button class="pedal brake-pedal" id="brakePedal">煞車</button>
+     </div>
+    </div>
+    <div class="gauge">
+     <div class="gauge-needle" id="rpmNeedle"></div>
+     <div class="gauge-center"></div>
+     <div class="speed-display" id="rpmDisplay">
+      0
+     </div>
+     <div class="gauge-label">
+      RPM
+     </div>
+    </div>
+   </section>
+   <div class="car-info">
+    <div id="carNameDisplay">
+     我的愛車
+    </div>
+   </div>
+  </main>
+  <script>
+        let currentSpeed = 0;
+        let currentRPM = 0;
+        let steeringAngle = 0;
+        let isAccelerating = false;
+        let isBraking = false;
+
+        const defaultConfig = {
+            car_name: "我的愛車",
+            speed_unit: "km/h"
+        };
+
+        const speedNeedle = document.getElementById('speedNeedle');
+        const rpmNeedle = document.getElementById('rpmNeedle');
+        const speedDisplay = document.getElementById('speedDisplay');
+        const rpmDisplay = document.getElementById('rpmDisplay');
+        const steeringWheel = document.getElementById('steeringWheel');
+        const gasPedal = document.getElementById('gasPedal');
+        const brakePedal = document.getElementById('brakePedal');
+        const road = document.getElementById('road');
+        const carNameDisplay = document.getElementById('carNameDisplay');
+        const carName = document.getElementById('carName');
+        const speedUnit = document.getElementById('speedUnit');
+
+        function updateGauges() {
+            const speedAngle = (currentSpeed / 200) * 180 - 90;
+            const rpmAngle = (currentRPM / 8000) * 180 - 90;
+            
+            speedNeedle.style.transform = `translate(-50%, -100%) rotate(${speedAngle}deg)`;
+            rpmNeedle.style.transform = `translate(-50%, -100%) rotate(${rpmAngle}deg)`;
+            
+            speedDisplay.textContent = Math.round(currentSpeed);
+            rpmDisplay.textContent = Math.round(currentRPM);
+
+            // 更新道路動畫速度
+            road.className = 'road road-lines';
+            if (currentSpeed > 100) {
+                road.className += ' road-lines-fast';
+            } else if (currentSpeed < 20) {
+                road.className += ' road-lines-slow';
+            }
+        }
+
+        function simulateEngine() {
+            if (isAccelerating && !isBraking) {
+                currentSpeed = Math.min(currentSpeed + 2, 200);
+                currentRPM = Math.min(currentRPM + 100, 8000);
+            } else if (isBraking) {
+                currentSpeed = Math.max(currentSpeed - 5, 0);
+                currentRPM = Math.max(currentRPM - 200, 0);
+            } else {
+                currentSpeed = Math.max(currentSpeed - 1, 0);
+                currentRPM = Math.max(currentRPM - 50, 0);
+            }
+            
+            updateGauges();
+        }
+
+        // 油門控制
+        gasPedal.addEventListener('mousedown', () => {
+            isAccelerating = true;
+        });
+
+        gasPedal.addEventListener('mouseup', () => {
+            isAccelerating = false;
+        });
+
+        gasPedal.addEventListener('mouseleave', () => {
+            isAccelerating = false;
+        });
+
+        // 煞車控制
+        brakePedal.addEventListener('mousedown', () => {
+            isBraking = true;
+        });
+
+        brakePedal.addEventListener('mouseup', () => {
+            isBraking = false;
+        });
+
+        brakePedal.addEventListener('mouseleave', () => {
+            isBraking = false;
+        });
+
+        // 方向盤控制
+        steeringWheel.addEventListener('click', () => {
+            steeringAngle += 30;
+            if (steeringAngle > 180) steeringAngle = -180;
+            steeringWheel.style.transform = `rotate(${steeringAngle}deg)`;
+        });
+
+        // 觸控支援
+        gasPedal.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isAccelerating = true;
+        });
+
+        gasPedal.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isAccelerating = false;
+        });
+
+        brakePedal.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isBraking = true;
+        });
+
+        brakePedal.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isBraking = false;
+        });
+
+        // 引擎模擬循環
+        setInterval(simulateEngine, 100);
+
+        // Element SDK 配置
+        async function onConfigChange(config) {
+            const carNameValue = config.car_name || defaultConfig.car_name;
+            const speedUnitValue = config.speed_unit || defaultConfig.speed_unit;
+            
+            carNameDisplay.textContent = carNameValue;
+            carName.textContent = carNameValue.length > 4 ? '🚗' : carNameValue;
+            speedUnit.textContent = speedUnitValue;
+        }
+
+        function mapToCapabilities(config) {
+            return {
+                recolorables: [
+                    {
+                        get: () => config.car_color || "#FF4444",
+                        set: (value) => {
+                            if (window.elementSdk) {
+                                window.elementSdk.setConfig({ car_color: value });
+                            }
+                        }
+                    }
+                ],
+                borderables: [],
+                fontEditable: undefined,
+                fontSizeable: undefined
+            };
+        }
+
+        function mapToEditPanelValues(config) {
+            return new Map([
+                ["car_name", config.car_name || defaultConfig.car_name],
+                ["speed_unit", config.speed_unit || defaultConfig.speed_unit]
+            ]);
+        }
+
+        // 初始化 Element SDK
+        if (window.elementSdk) {
+            window.elementSdk.init({
+                defaultConfig,
+                onConfigChange,
+                mapToCapabilities,
+                mapToEditPanelValues
+            });
+        }
+
+        // 初始化顯示
+        onConfigChange(defaultConfig);
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99e4676a94494a0c',t:'MTc2MzEwMTIzNy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
